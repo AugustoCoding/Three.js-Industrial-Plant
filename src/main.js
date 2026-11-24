@@ -687,6 +687,7 @@ cena.antesDeRenderizar.push((dt) => braco.atualizar(dt));
 const roda = criarRoda({ cena, braco, avisar: (t) => ui.avisar(t) });
 cena.antesDeRenderizar.push((dt) => roda.atualizar(dt));
 cena.controls.aoSoltar = (b) => { if (b === 'LB') roda.fechar(true); };
+cena.controls.aoCorrer = (v) => { if (cena.controls.andando) ui.avisar(v ? 'Correndo' : 'Andando'); };
 cena.controls.aoModo = (andando) => ui.avisar(companheiro.chamado && andando ? 'Andando — o companion vem atrás' : andando
   ? 'Andando — A ou Espaço pula · duas vezes: voar'
   : 'Voando — A sobe, B desce · A ou Espaço duas vezes: andar');

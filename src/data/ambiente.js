@@ -239,11 +239,11 @@ export const COMPANION = {
  *  Minecraft). Tudo no referencial da camera (m; x a direita, y para cima,
  *  -z para a frente). [ADOTADO] por enquadramento com fov de 50°: em
  *  repouso a mao fica uns 44° abaixo do centro (fora da tela); apontando,
- *  uns 7° abaixo, a caminho do centro.
- *  `ombro` e onde o braco gira; `giroRepouso`/`giroAponta` sao [x, y] em
+ *  na diagonal de baixo a direita, com o dedo sobre o centro.
+ *  `ombro` e onde o braco gira; `giroRepouso` e [x, y] em
  *  graus (x > 0 ergue a mao, y > 0 leva para a esquerda). */
 export const BRACO = {
-  ombro: [0.22, -0.2, -0.06],   // o cotovelo, na verdade: o braco de cima fica fora da tela
+  ombro: [0.2, -0.14, -0.06],   // o cotovelo, na verdade: o braco de cima fica fora da tela
   // [ADOTADO] mao e antebraco de adulto (palma ~8 x 9 cm, indicador ~7 cm)
   mao: {
     antebraco: 0.27, raioCotovelo: 0.038, raioPunho: 0.027, manga: 0.1,
@@ -252,7 +252,9 @@ export const BRACO = {
   pele: 0xd2a07c,
   camisa: 0x2f6f9f,
   giroRepouso: [-34, 6],
-  giroAponta: [17, 4],
+  // apontando, o eixo do braco passa pelo centro da tela a `alvoAponta` m
+  // a frente (o giro sai da conta em site/braco.js, nao de chute)
+  alvoAponta: 2,
   subida: 14,                 // 1/s — rapidez com que levanta e abaixa
 };
 

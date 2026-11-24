@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /**
  * Os itens da roda (data/itens.js), para a mao fechada do braco em primeira
@@ -38,18 +37,34 @@ export function lanterna() {
   return g;
 }
 
-export function sanduiche() {
+export function hamburguer() {
   const g = new THREE.Group();
   const recheio = new THREE.Group();
-  const pao = mat(0xd9a35b, { roughness: 0.85 });
-  const fatia = () => new RoundedBoxGeometry(0.11, 0.022, 0.1, 2, 0.008);
-  recheio.add(peca(fatia(), pao, 0, -0.024, 0));
-  recheio.add(peca(new THREE.BoxGeometry(0.118, 0.006, 0.108), mat(0x5fae3a, { roughness: 0.8 }), 0, -0.01, 0));
-  recheio.add(peca(new THREE.BoxGeometry(0.1, 0.005, 0.1), mat(0xf4c430), 0, -0.004, 0));
-  const tomate = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 18);
-  recheio.add(peca(tomate, mat(0xd6362b), -0.025, 0.002, 0.02), peca(tomate.clone(), mat(0xd6362b), 0.025, 0.002, -0.02));
-  recheio.add(peca(fatia(), pao, 0, 0.016, 0));
-  // o sanduiche anda a frente da mao: a mordida come pela frente (-z)
+  const pao = mat(0xc98a3e, { roughness: 0.8 });
+  // pao de baixo, carne, queijo derretendo (quadrado girado), alface,
+  // tomate e o pao de cima em cupula, com gergelim [ADOTADO] ~11 cm
+  const disco = (r, h, y, m, seg = 28) => peca(new THREE.CylinderGeometry(r, r, h, seg), m, 0, y, 0);
+  recheio.add(disco(0.054, 0.018, -0.03, pao));
+  recheio.add(disco(0.058, 0.02, -0.012, mat(0x4a2a17, { roughness: 0.95 })));
+  const queijo = peca(new THREE.BoxGeometry(0.098, 0.004, 0.098), mat(0xf2b43a, { roughness: 0.5 }), 0, 0.0, 0);
+  queijo.rotation.y = Math.PI / 4;
+  recheio.add(queijo);
+  recheio.add(disco(0.062, 0.005, 0.005, mat(0x6fbf3f, { roughness: 0.8 }), 12));   // alface: poucas faces, borda irregular
+  recheio.add(disco(0.048, 0.007, 0.011, mat(0xd6362b, { roughness: 0.45 })));
+  const cupula = new THREE.SphereGeometry(0.055, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  cupula.scale(1, 0.62, 1);
+  recheio.add(peca(cupula, pao, 0, 0.014, 0));
+  const gergelim = mat(0xf6ead0, { roughness: 0.7 });
+  for (let k = 0; k < 14; k++) {
+    // espalhado na cupula: angulo aureo dá um espalhamento uniforme
+    const a = k * 2.39996, r = 0.045 * Math.sqrt((k + 0.5) / 14);
+    const y = 0.014 + 0.034 * Math.sqrt(Math.max(0, 1 - (r / 0.055) ** 2));
+    const s = peca(new THREE.SphereGeometry(0.0035, 6, 4), gergelim, Math.cos(a) * r, y, Math.sin(a) * r);
+    s.scale.set(1, 0.5, 1.6);
+    s.rotation.y = a;
+    recheio.add(s);
+  }
+  // o hamburguer anda a frente da mao: a mordida come pela frente (-z)
   recheio.position.z = -0.05;
   g.add(recheio);
   g.userData.recheio = recheio;
@@ -68,9 +83,8 @@ export function bazuca() {
   ogiva.rotateX(-Math.PI / 2);
   const ponta = peca(ogiva, mat(0xc0392b, { roughness: 0.4 }), 0, 0, -0.63);
   g.add(ponta);
-  // apoiada sobre a mao e baixada contra o giro do braco: o cano segue o olhar
+  // apoiada sobre a mao; o braco erguido ja mira o centro, o cano o segue
   g.position.y = 0.055;
-  g.rotation.x = -0.28;
   g.userData.ogiva = ponta;
   g.userData.boca = new THREE.Vector3(0, 0, -0.62);
   return g;
@@ -107,4 +121,4 @@ export function buzina() {
   return g;
 }
 
-export const CONSTRUIR = { lanterna, sanduiche, bazuca, cafe, buzina };
+export const CONSTRUIR = { lanterna, hamburguer, bazuca, cafe, buzina };

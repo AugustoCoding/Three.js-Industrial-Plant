@@ -77,7 +77,12 @@ export function criarBraco({ cena }) {
   ombro.visible = false;
   camera.add(ombro);
 
-  const rad = THREE.MathUtils.degToRad;
+  const rad = THREE.MathUtils.degToRad, grau = THREE.MathUtils.radToDeg;
+  // giro que poe o eixo do braco (cotovelo -> ponta, -z local) sobre o
+  // ponto do centro da tela a alvoAponta m: o dedo mira o centro
+  const [ox, oy, oz] = B.ombro, d = B.alvoAponta + oz;
+  const yawAponta = grau(Math.atan2(ox, d));
+  const giroAponta = [grau(Math.atan2(-oy, Math.hypot(d, ox))), yawAponta];
   let t = 0, item = null, erguido = 0;
   const gesto = { x: 0, y: 0, z: 0, frente: 0, cima: 0, erguer: 0 };
 
@@ -104,8 +109,8 @@ export function criarBraco({ cena }) {
     if (!ombro.visible) return;
     const e = t * t * (3 - 2 * t);
     ombro.rotation.set(
-      rad(B.giroRepouso[0] + (B.giroAponta[0] - B.giroRepouso[0]) * e) + gesto.x,
-      rad(B.giroRepouso[1] + (B.giroAponta[1] - B.giroRepouso[1]) * e) + gesto.y,
+      rad(B.giroRepouso[0] + (giroAponta[0] - B.giroRepouso[0]) * e) + gesto.x,
+      rad(B.giroRepouso[1] + (giroAponta[1] - B.giroRepouso[1]) * e) + gesto.y,
       gesto.z, 'YXZ',
     );
     ombro.position.fromArray(B.ombro);

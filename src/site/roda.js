@@ -13,7 +13,7 @@ import { CONSTRUIR } from '../lib/itens.js';
  *  com o mouse travado) ergue e mira, e o RT (botao esquerdo) o usa:
  *    lanterna  liga e desliga um facho (SpotLight que existe desde o inicio,
  *              com intensidade 0: luz nova recompila todo shader, ~3 s);
- *    sanduiche uma mordida por toque; acabou, outro aparece;
+ *    hamburguer uma mordida por toque; acabou, outro aparece;
  *    bazuca    foguete que voa ate bater (raio na cena) e vira fumaca;
  *    cafe      segurando, leva a caneca a boca;
  *    buzina    fom-fom (Web Audio, sem arquivo de som).
@@ -211,8 +211,8 @@ export function criarRoda({ cena, braco, avisar }) {
     facho.intensity = acesa ? L.intensidade : 0;
     objetos.lanterna.userData.lente.material.emissiveIntensity = acesa ? 3 : 0;
 
-    if (atual === 'sanduiche') {
-      const r = objetos.sanduiche.userData.recheio;
+    if (atual === 'hamburguer') {
+      const r = objetos.hamburguer.userData.recheio;
       if (reabastece > 0) {
         reabastece -= dt;
         if (reabastece <= 0) { mordidas = 0; r.visible = true; r.scale.z = 1; }
@@ -225,7 +225,7 @@ export function criarRoda({ cena, braco, avisar }) {
           mordidas++;
           r.scale.z = Math.max(0.12, 1 - mordidas / RODA.mordidas);
           r.position.z = -0.05 * r.scale.z;
-          if (mordidas >= RODA.mordidas) { r.visible = false; reabastece = 2; avisar?.('🥪 Nham! Acabou… outro já vem'); }
+          if (mordidas >= RODA.mordidas) { r.visible = false; reabastece = 2; avisar?.('🍔 Nham! Acabou… outro já vem'); }
         }
       }
     }

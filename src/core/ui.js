@@ -60,7 +60,7 @@ export function criarUI(container, opts) {
     <div class="aj-cab"><b>Como usar a maquete</b><span>Feche com <kbd>?</kbd> ou <kbd>Esc</kbd></span></div>
     <div class="aj-grade">
       <section><h4>Mouse e teclado</h4>${linhas([
-        ['Arrastar', 'olhar em volta'], ['W A S D', 'andar'], ['Shift', 'correr'],
+        ['Arrastar', 'olhar em volta'], ['W A S D', 'andar'], ['Shift', 'liga/desliga correr'],
         ['Espaço / Ctrl', 'subir / descer'], ['Scroll', 'avançar e recuar'],
         ['Botão direito', 'deslocar a vista'], ['Espaço duas vezes', 'andar no chão / voar'],
       ])}</section>
@@ -72,7 +72,7 @@ export function criarUI(container, opts) {
         ...(opts.botoes ?? []).filter((b) => b.id.startsWith('achar-')).map((b) => [b.atalho, `localizar: ${b.rotulo.toLowerCase()}`]),
       ])}</section>
       <section><h4>Controle de Xbox</h4>${linhas([
-        ['Analógico esq.', 'andar (clique: correr)'], ['Analógico dir.', 'olhar'],
+        ['Analógico esq.', 'andar (clique: liga/desliga correr)'], ['Analógico dir.', 'olhar'],
         ['A duas vezes', 'troca entre voar e andar no chão'], ['A', 'voando: sobe · andando: pula'],
         ['B / clique dir.', 'voando: desce'], ['RT / LT', 'voando: subir / descer · andando: LT ergue o braço, RT usa o item'],
         ['Y', 'esconde o HUD'], ['X', 'chama o companion'], ['LB / RB', 'vista anterior / próxima · andando, LB segurado: roda de itens'],

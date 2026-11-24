@@ -9,7 +9,7 @@ import * as THREE from 'three';
  *    arrastar bot. esquerdo -> OLHAR em volta (arrastar para a direita vira
  *                              para a direita)
  *    W A S D                -> andar/estrafiar em relacao ao olhar
- *    Shift                  -> correr
+ *    Shift                  -> alterna correr (desliga sozinho ao parar)
  *    Espaco / Ctrl          -> subir / descer
  *    scroll                 -> avanca e recua na direcao do olhar
  *    arrastar bot. direito  -> desloca no plano da tela (pan de CAD)
@@ -28,7 +28,7 @@ import * as THREE from 'three';
  *                              gatilhos nao sobem nem descem: LT ergue o
  *                              braco e RT usa o item (`estado.gatilhoEsquerdo`
  *                              e `gatilhoDireito`; site/braco.js, roda.js)
- *    clique no analogico esq.-> correr
+ *    clique no analogico esq.-> alterna correr, como o Shift
  *    botoes (A, B, X, Y, LB, RB, direcional, Start, View) -> `aoBotao(nome)`,
  *    na borda de descida, e `aoSoltar(nome)` na de subida; quem chama decide o que cada um faz no HUD
  *    (`controls.aoBotao = fn`; `controls.aoControle` avisa o primeiro uso;
@@ -65,6 +65,7 @@ const RAIO_CAMERA = 0.3;
 const ALTURA_OLHOS = 1.7;
 const DEGRAU = 0.6;
 const TOQUE_DUPLO = 0.35;     // s entre dois toques de A (ou Espaco)
+const PARADO_DESLIGA = 0.5;   // s parado que desligam o correr [ADOTADO]
 /**
  * A PASSADA, no jeito do Minecraft (convertido de bloco/tick para m/s, com
  * 1 bloco = 1 m e 20 ticks/s). O que da a sensacao dele:
@@ -138,6 +139,8 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     fovExtra: 0,              // graus somados ao fov correndo
     agachado: 0,              // 0..1
     gatilhoDireito: 0,        // RT (ou clique com o mouse travado), 0..1: usa o item na mao (site/roda.js)
+    correr: false,            // alternado por Shift ou clique no analogico esquerdo
+    parado: 0,                // s sem comando de movimento no plano
     gatilhoEsquerdo: 0,       // LT (ou botao direito, com o mouse travado): ergue o braco (site/braco.js)
     usarMouse: false,
     mirarMouse: false,
@@ -179,6 +182,13 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     est.yawAlvo -= e.movementX * sensibilidade;
     est.pitchAlvo = THREE.MathUtils.clamp(est.pitchAlvo - e.movementY * sensibilidade, -LIMITE_PITCH, LIMITE_PITCH);
   });
+  function alternarCorrida(v = !est.correr) {
+    if (est.correr === v) return;
+    est.correr = v;
+    est.parado = 0;
+    api.aoCorrer?.(v);
+  }
+
   /** Toque de A ou Espaco: o segundo dentro de TOQUE_DUPLO troca o modo. */
   function toque() {
     if (!est.ativo || est.voo) return;
@@ -352,6 +362,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
     if (e.code === 'Space' && !e.repeat) toque();
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && est.ativo) alternarCorrida();
     if (NAV.has(e.code)) { est.teclas.add(e.code); est.voo = null; e.preventDefault(); }
   });
   window.addEventListener('keyup', (e) => est.teclas.delete(e.code));
@@ -377,13 +388,13 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       sobe: (b[7]?.value ?? 0) - (b[6]?.value ?? 0),
       rt: b[7]?.value ?? 0,
       lt: b[6]?.value ?? 0,
-      correr: !!b[10]?.pressed,
       pulo: !!b[0]?.pressed,                       // A: pula (andando) ou sobe (voando)
       desce: !!b[1]?.pressed || !!b[11]?.pressed,  // B ou clique no analogico direito
     };
     b.forEach((bt, i) => {
       const antes = est.botoes[i];
       if (i === 0 && bt.pressed && !antes) toque();
+      if (i === 10 && bt.pressed && !antes) alternarCorrida();
       if (bt.pressed && !antes && NOMES[i] && i !== 6 && i !== 7) api.aoBotao?.(NOMES[i]);
       if (!bt.pressed && antes && NOMES[i]) api.aoSoltar?.(NOMES[i]);
       est.botoes[i] = bt.pressed;
@@ -476,7 +487,13 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       dir.add(plano);
     }
 
-    const correndo = t.has('ShiftLeft') || t.has('ShiftRight') || !!gp?.correr;
+    // correr e alternado (pedido do autor, 24/11/2026): um toque liga, outro
+    // desliga, e parar de se mover por PARADO_DESLIGA s desliga sozinho,
+    // como nos jogos, para nao arrancar correndo na proxima vez
+    const mexendo = dir.x !== 0 || dir.z !== 0;
+    est.parado = mexendo ? 0 : est.parado + dt;
+    if (est.correr && est.parado > PARADO_DESLIGA) alternarCorrida(false);
+    const correndo = est.correr;
 
     if (est.andando) {
       // --- andando: so o plano do chao acelera; a vertical e gravidade e pulo ---
