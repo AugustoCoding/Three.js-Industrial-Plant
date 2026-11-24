@@ -111,7 +111,9 @@ export function criarBraco({ cena }) {
     ombro.rotation.set(
       rad(B.giroRepouso[0] + (giroAponta[0] - B.giroRepouso[0]) * e) + gesto.x,
       rad(B.giroRepouso[1] + (giroAponta[1] - B.giroRepouso[1]) * e) + gesto.y,
-      gesto.z, 'YXZ',
+      // de mao vazia o antebraco gira a palma para cima, a vista (pedido do
+      // autor); segurando item, nao: viraria o item de cabeca para baixo
+      (item ? 0 : rad(B.roloPalma)) + gesto.z, 'YXZ',
     );
     ombro.position.fromArray(B.ombro);
     ombro.position.z -= gesto.frente;
