@@ -255,11 +255,6 @@ export const BRACO = {
   // apontando, o eixo do braco passa pelo centro da tela a `alvoAponta` m
   // a frente (o giro sai da conta em site/braco.js, nao de chute)
   alvoAponta: 2,
-  // giro do antebraco no proprio eixo apontando de mao vazia (supinacao:
-  // o polegar vai para fora). Medido o cosseno entre a normal da palma e a
-  // direcao da camera: 150° deu 0,05 (de lado); -120° a -150°, ~0,55 (de
-  // frente). -135° fica no meio sem torcer o punho por inteiro.
-  roloPalma: -135,
   subida: 14,                 // 1/s — rapidez com que levanta e abaixa
 };
 
