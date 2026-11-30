@@ -133,13 +133,13 @@ export function criarApresentacao({ cena, passeio, planta, avisar, chamarVeiculo
       border: 1px solid rgba(255,255,255,.14);
       box-shadow: 0 4px 16px rgba(0,0,0,.35);
       font-family: system-ui,"Segoe UI",sans-serif;
+      cursor: pointer; transition: border-color .15s, transform .12s;
     }
+    #ap-qrs:hover { border-color: rgba(242,160,61,.65); transform: scale(1.02); }
     .ap-qr {
       display: flex; flex-direction: column; align-items: center; gap: 3px;
-      text-decoration: none; color: #e2e8f0;
-      transition: transform .12s, color .12s;
+      color: #e2e8f0;
     }
-    .ap-qr:hover { transform: scale(1.04); color: #fff; }
     .ap-qr svg {
       width: 56px; height: 56px; display: block; border-radius: 4px;
       shape-rendering: crispEdges;
@@ -148,6 +148,40 @@ export function criarApresentacao({ cena, passeio, planta, avisar, chamarVeiculo
       font-size: 9.5px; font-weight: 700; letter-spacing: .02em; line-height: 1;
     }
     .ap-qr .ap-star { color: #f2a03d; }
+
+    #ap-qr-modal {
+      position: fixed; inset: 0; z-index: 80;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(8,13,19,.78); backdrop-filter: blur(8px);
+      font-family: system-ui,"Segoe UI",sans-serif; color: #f1f5f9;
+      cursor: pointer;
+    }
+    #ap-qr-modal.aberto { display: flex; }
+    .ap-qr-box {
+      display: flex; flex-direction: column; align-items: center; gap: 18px;
+      padding: 26px 32px 22px; border-radius: 16px;
+      background: rgba(16,24,33,.96);
+      border: 1px solid rgba(255,255,255,.16);
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+      cursor: default;
+    }
+    .ap-qr-grid { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
+    .ap-qr-big {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .ap-qr-big svg {
+      width: min(260px, 36vw); height: min(260px, 36vw);
+      display: block; border-radius: 10px; shape-rendering: crispEdges;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .ap-qr-big strong { font-size: 17px; color: #fff; }
+    .ap-qr-big small { font-size: 12.5px; color: #94a3b8; }
+    .ap-qr-fechar {
+      border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08);
+      color: #e2e8f0; border-radius: 8px; padding: 7px 18px;
+      font: 600 12.5px/1 system-ui,"Segoe UI",sans-serif; cursor: pointer;
+    }
+    .ap-qr-fechar:hover { background: rgba(255,255,255,.16); color: #fff; }
     @media (max-width: 720px) { #ap-qrs { display: none; } }
   `;
   document.head.appendChild(style);
@@ -188,20 +222,45 @@ export function criarApresentacao({ cena, passeio, planta, avisar, chamarVeiculo
   `;
   document.body.appendChild(menu);
 
-  // Dois QR codes compactos ao lado da bussola (SVG inline, funciona offline)
+  // Dois QR codes compactos ao lado da bussola (SVG inline, funciona offline);
+  // clicar amplia ambos lado a lado no centro da tela para facilitar a leitura.
+  const SVG_MAQUETE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37"><path fill="#fff" d="M0 0h37v37h-37z"/><path stroke="#0d1319" d="M2 2.5h7m2 0h3m2 0h2m2 0h3m2 0h1m2 0h7m-33 1h1m5 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h6m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m2 0h1m2 0h1m2 0h2m3 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m2 0h1m4 0h3m1 0h3m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m3 0h2m4 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m5 0h2m4 0h6m2 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-23 1h2m1 0h2m1 0h2m1 0h3m1 0h2m-25 1h1m1 0h1m1 0h1m1 0h1m3 0h4m1 0h3m1 0h3m6 0h1m2 0h1m-31 1h1m5 0h1m1 0h1m1 0h2m7 0h2m2 0h4m3 0h2m-33 1h2m2 0h5m1 0h1m2 0h1m2 0h1m3 0h3m4 0h1m2 0h3m-33 1h2m5 0h1m1 0h4m4 0h1m2 0h7m1 0h1m2 0h1m-32 1h4m1 0h4m1 0h1m1 0h1m3 0h2m1 0h3m2 0h3m2 0h1m1 0h2m-31 1h4m1 0h2m2 0h1m3 0h1m1 0h1m4 0h1m1 0h1m1 0h1m2 0h2m1 0h1m-33 1h1m1 0h5m2 0h1m6 0h2m2 0h2m2 0h2m4 0h3m-33 1h2m1 0h3m1 0h5m2 0h2m1 0h6m1 0h1m1 0h1m1 0h1m2 0h1m-31 1h1m4 0h1m2 0h1m3 0h2m1 0h2m1 0h3m1 0h1m1 0h2m2 0h1m-30 1h3m1 0h2m2 0h1m1 0h2m1 0h2m1 0h2m2 0h2m2 0h4m-28 1h1m2 0h1m2 0h1m5 0h1m1 0h1m3 0h1m7 0h1m3 0h3m-33 1h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h6m1 0h1m2 0h1m1 0h3m3 0h1m-28 1h5m1 0h2m1 0h1m1 0h2m1 0h3m2 0h1m1 0h1m2 0h1m1 0h1m-27 1h1m3 0h3m2 0h2m4 0h3m1 0h4m1 0h1m1 0h2m-33 1h1m1 0h2m1 0h3m1 0h1m2 0h2m4 0h1m2 0h2m3 0h3m2 0h2m-32 1h1m2 0h1m2 0h5m1 0h2m1 0h4m1 0h3m7 0h2m-33 1h1m1 0h1m2 0h3m1 0h2m4 0h1m1 0h1m2 0h2m1 0h6m-21 1h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m3 0h2m1 0h2m-33 1h7m5 0h1m3 0h2m2 0h5m1 0h1m1 0h1m1 0h1m1 0h1m-33 1h1m5 0h1m2 0h2m3 0h2m1 0h1m1 0h3m2 0h1m3 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m1 0h6m2 0h2m2 0h6m1 0h1m-32 1h1m1 0h3m1 0h1m3 0h1m2 0h2m2 0h2m1 0h1m7 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m4 0h1m1 0h3m2 0h3m1 0h1m-33 1h1m5 0h1m2 0h1m1 0h2m1 0h4m1 0h1m1 0h3m2 0h1m1 0h1m2 0h1m-32 1h7m1 0h3m1 0h1m1 0h1m1 0h2m1 0h3m1 0h4m1 0h1m2 0h2"/></svg>';
+  const SVG_REPO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37"><path fill="#fff" d="M0 0h37v37h-37z"/><path stroke="#0d1319" d="M2 2.5h7m1 0h1m2 0h1m4 0h6m1 0h1m2 0h7m-33 1h1m5 0h1m1 0h1m1 0h3m1 0h1m2 0h2m3 0h3m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m6 0h2m3 0h3m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m3 0h1m6 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m3 0h1m2 0h5m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m6 0h1m1 0h5m1 0h2m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h3m1 0h1m2 0h4m5 0h1m-25 1h1m1 0h2m1 0h3m1 0h1m2 0h1m1 0h5m1 0h5m1 0h1m2 0h1m1 0h2m-31 1h4m2 0h3m1 0h2m2 0h1m2 0h3m1 0h1m2 0h2m1 0h3m-32 1h2m4 0h1m2 0h5m2 0h2m4 0h2m1 0h1m1 0h3m1 0h2m-30 1h3m3 0h1m2 0h1m2 0h1m3 0h1m5 0h3m1 0h1m2 0h1m-32 1h2m1 0h1m1 0h4m4 0h1m2 0h1m4 0h4m1 0h3m1 0h2m-31 1h2m1 0h1m1 0h3m4 0h1m2 0h1m1 0h1m1 0h2m1 0h1m6 0h1m-32 1h1m1 0h1m2 0h2m1 0h1m1 0h4m2 0h1m1 0h4m2 0h1m1 0h3m-29 1h1m4 0h1m1 0h5m1 0h3m5 0h1m2 0h3m2 0h2m-30 1h1m1 0h2m1 0h1m2 0h2m2 0h1m4 0h1m1 0h3m2 0h2m1 0h3m-31 1h4m1 0h1m1 0h2m2 0h3m1 0h1m1 0h4m1 0h5m1 0h2m1 0h2m-33 1h1m1 0h1m1 0h3m2 0h1m3 0h4m3 0h1m3 0h1m1 0h3m1 0h1m-30 1h3m1 0h1m1 0h1m2 0h3m1 0h2m1 0h1m1 0h1m2 0h3m3 0h1m2 0h1m-32 1h3m1 0h1m1 0h2m2 0h1m2 0h1m2 0h3m2 0h1m7 0h2m-31 1h2m1 0h2m2 0h1m4 0h1m2 0h1m2 0h5m2 0h2m5 0h1m-31 1h2m2 0h2m2 0h1m2 0h1m7 0h1m1 0h5m1 0h1m1 0h2m-32 1h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h2m4 0h1m1 0h4m1 0h2m-33 1h1m2 0h2m1 0h2m2 0h6m1 0h1m1 0h1m2 0h8m2 0h1m-25 1h2m1 0h2m3 0h5m3 0h1m3 0h2m-30 1h7m1 0h1m3 0h1m6 0h2m2 0h2m1 0h1m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h5m1 0h1m3 0h2m1 0h2m3 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m4 0h2m1 0h11m1 0h2m-32 1h1m1 0h3m1 0h1m1 0h2m3 0h1m1 0h1m4 0h2m1 0h1m3 0h1m4 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h4m6 0h1m3 0h2m-28 1h1m5 0h1m2 0h1m3 0h1m1 0h3m1 0h2m1 0h3m1 0h3m3 0h1m-33 1h7m1 0h1m1 0h2m2 0h6m1 0h1m4 0h1m1 0h1m1 0h1"/></svg>';
+
   const qrs = document.createElement('div');
   qrs.id = 'ap-qrs';
+  qrs.title = 'Clique para ampliar os QR codes';
   qrs.innerHTML = `
-    <a class="ap-qr" href="https://augustocoding.github.io/Three.js-Industrial-Plant/" target="_blank" rel="noopener" title="Abrir maquete 3D online">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37"><path fill="#fff" d="M0 0h37v37h-37z"/><path stroke="#0d1319" d="M2 2.5h7m2 0h3m2 0h2m2 0h3m2 0h1m2 0h7m-33 1h1m5 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h6m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m2 0h1m2 0h1m2 0h2m3 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m2 0h1m4 0h3m1 0h3m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m3 0h2m4 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m5 0h2m4 0h6m2 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-23 1h2m1 0h2m1 0h2m1 0h3m1 0h2m-25 1h1m1 0h1m1 0h1m1 0h1m3 0h4m1 0h3m1 0h3m6 0h1m2 0h1m-31 1h1m5 0h1m1 0h1m1 0h2m7 0h2m2 0h4m3 0h2m-33 1h2m2 0h5m1 0h1m2 0h1m2 0h1m3 0h3m4 0h1m2 0h3m-33 1h2m5 0h1m1 0h4m4 0h1m2 0h7m1 0h1m2 0h1m-32 1h4m1 0h4m1 0h1m1 0h1m3 0h2m1 0h3m2 0h3m2 0h1m1 0h2m-31 1h4m1 0h2m2 0h1m3 0h1m1 0h1m4 0h1m1 0h1m1 0h1m2 0h2m1 0h1m-33 1h1m1 0h5m2 0h1m6 0h2m2 0h2m2 0h2m4 0h3m-33 1h2m1 0h3m1 0h5m2 0h2m1 0h6m1 0h1m1 0h1m1 0h1m2 0h1m-31 1h1m4 0h1m2 0h1m3 0h2m1 0h2m1 0h3m1 0h1m1 0h2m2 0h1m-30 1h3m1 0h2m2 0h1m1 0h2m1 0h2m1 0h2m2 0h2m2 0h4m-28 1h1m2 0h1m2 0h1m5 0h1m1 0h1m3 0h1m7 0h1m3 0h3m-33 1h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h6m1 0h1m2 0h1m1 0h3m3 0h1m-28 1h5m1 0h2m1 0h1m1 0h2m1 0h3m2 0h1m1 0h1m2 0h1m1 0h1m-27 1h1m3 0h3m2 0h2m4 0h3m1 0h4m1 0h1m1 0h2m-33 1h1m1 0h2m1 0h3m1 0h1m2 0h2m4 0h1m2 0h2m3 0h3m2 0h2m-32 1h1m2 0h1m2 0h5m1 0h2m1 0h4m1 0h3m7 0h2m-33 1h1m1 0h1m2 0h3m1 0h2m4 0h1m1 0h1m2 0h2m1 0h6m-21 1h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m3 0h2m1 0h2m-33 1h7m5 0h1m3 0h2m2 0h5m1 0h1m1 0h1m1 0h1m1 0h1m-33 1h1m5 0h1m2 0h2m3 0h2m1 0h1m1 0h3m2 0h1m3 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m1 0h6m2 0h2m2 0h6m1 0h1m-32 1h1m1 0h3m1 0h1m3 0h1m2 0h2m2 0h2m1 0h1m7 0h1m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m4 0h1m1 0h3m2 0h3m1 0h1m-33 1h1m5 0h1m2 0h1m1 0h2m1 0h4m1 0h1m1 0h3m2 0h1m1 0h1m2 0h1m-32 1h7m1 0h3m1 0h1m1 0h1m1 0h2m1 0h3m1 0h4m1 0h1m2 0h2"/></svg>
-      <span>Maquete 3D</span>
-    </a>
-    <a class="ap-qr" href="https://github.com/AugustoCoding/Three.js-Industrial-Plant" target="_blank" rel="noopener" title="Abrir repositório no GitHub para dar estrela">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37"><path fill="#fff" d="M0 0h37v37h-37z"/><path stroke="#0d1319" d="M2 2.5h7m1 0h1m2 0h1m4 0h6m1 0h1m2 0h7m-33 1h1m5 0h1m1 0h1m1 0h3m1 0h1m2 0h2m3 0h3m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m6 0h2m3 0h3m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m3 0h1m6 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m3 0h1m2 0h5m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m6 0h1m1 0h5m1 0h2m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h3m1 0h1m2 0h4m5 0h1m-25 1h1m1 0h2m1 0h3m1 0h1m2 0h1m1 0h5m1 0h5m1 0h1m2 0h1m1 0h2m-31 1h4m2 0h3m1 0h2m2 0h1m2 0h3m1 0h1m2 0h2m1 0h3m-32 1h2m4 0h1m2 0h5m2 0h2m4 0h2m1 0h1m1 0h3m1 0h2m-30 1h3m3 0h1m2 0h1m2 0h1m3 0h1m5 0h3m1 0h1m2 0h1m-32 1h2m1 0h1m1 0h4m4 0h1m2 0h1m4 0h4m1 0h3m1 0h2m-31 1h2m1 0h1m1 0h3m4 0h1m2 0h1m1 0h1m1 0h2m1 0h1m6 0h1m-32 1h1m1 0h1m2 0h2m1 0h1m1 0h4m2 0h1m1 0h4m2 0h1m1 0h3m-29 1h1m4 0h1m1 0h5m1 0h3m5 0h1m2 0h3m2 0h2m-30 1h1m1 0h2m1 0h1m2 0h2m2 0h1m4 0h1m1 0h3m2 0h2m1 0h3m-31 1h4m1 0h1m1 0h2m2 0h3m1 0h1m1 0h4m1 0h5m1 0h2m1 0h2m-33 1h1m1 0h1m1 0h3m2 0h1m3 0h4m3 0h1m3 0h1m1 0h3m1 0h1m-30 1h3m1 0h1m1 0h1m2 0h3m1 0h2m1 0h1m1 0h1m2 0h3m3 0h1m2 0h1m-32 1h3m1 0h1m1 0h2m2 0h1m2 0h1m2 0h3m2 0h1m7 0h2m-31 1h2m1 0h2m2 0h1m4 0h1m2 0h1m2 0h5m2 0h2m5 0h1m-31 1h2m2 0h2m2 0h1m2 0h1m7 0h1m1 0h5m1 0h1m1 0h2m-32 1h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h2m4 0h1m1 0h4m1 0h2m-33 1h1m2 0h2m1 0h2m2 0h6m1 0h1m1 0h1m2 0h8m2 0h1m-25 1h2m1 0h2m3 0h5m3 0h1m3 0h2m-30 1h7m1 0h1m3 0h1m6 0h2m2 0h2m1 0h1m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h5m1 0h1m3 0h2m1 0h2m3 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m4 0h2m1 0h11m1 0h2m-32 1h1m1 0h3m1 0h1m1 0h2m3 0h1m1 0h1m4 0h2m1 0h1m3 0h1m4 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h4m6 0h1m3 0h2m-28 1h1m5 0h1m2 0h1m3 0h1m1 0h3m1 0h2m1 0h3m1 0h3m3 0h1m-33 1h7m1 0h1m1 0h2m2 0h6m1 0h1m4 0h1m1 0h1m1 0h1"/></svg>
-      <span>GitHub <span class="ap-star">★</span></span>
-    </a>
+    <div class="ap-qr">${SVG_MAQUETE}<span>Maquete 3D</span></div>
+    <div class="ap-qr">${SVG_REPO}<span>GitHub <span class="ap-star">★</span></span></div>
   `;
   document.body.appendChild(qrs);
+
+  const qrModal = document.createElement('div');
+  qrModal.id = 'ap-qr-modal';
+  qrModal.innerHTML = `
+    <div class="ap-qr-box">
+      <div class="ap-qr-grid">
+        <div class="ap-qr-big">
+          ${SVG_MAQUETE}
+          <strong>Maquete 3D</strong>
+          <small>Abra e explore no celular</small>
+        </div>
+        <div class="ap-qr-big">
+          ${SVG_REPO}
+          <strong>Repositório GitHub <span class="ap-star">★</span></strong>
+          <small>Deixe uma estrela no projeto</small>
+        </div>
+      </div>
+      <button class="ap-qr-fechar" type="button">Fechar (Esc)</button>
+    </div>
+  `;
+  document.body.appendChild(qrModal);
+
+  const abrirQrModal = (v) => qrModal.classList.toggle('aberto', v);
+  qrs.onclick = (e) => { e.stopPropagation(); abrirQrModal(true); };
+  qrModal.onclick = (e) => { if (e.target === qrModal) abrirQrModal(false); };
+  qrModal.querySelector('.ap-qr-fechar').onclick = () => abrirQrModal(false);
 
   const rotuloEl = bar.querySelector('[data-rotulo]');
   const btnPausar = bar.querySelector('[data-acao="pausar"]');
@@ -345,6 +404,12 @@ export function criarApresentacao({ cena, passeio, planta, avisar, chamarVeiculo
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
 
+    if (e.code === 'Escape' && qrModal.classList.contains('aberto')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      abrirQrModal(false);
+      return;
+    }
     if (e.code === 'Tab') {
       e.preventDefault();
       definirMenu(!menuAberto);
