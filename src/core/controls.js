@@ -312,7 +312,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       .touch-hud { position: fixed; inset: 0; pointer-events: none; z-index: 35; user-select: none; -webkit-user-select: none; }
       .touch-hud.oculto { display: none; }
       .touch-joy {
-        position: fixed; left: 22px; bottom: 26px; width: 112px; height: 112px;
+        position: fixed; left: 34px; bottom: 34px; width: 116px; height: 116px;
         border-radius: 50%; background: rgba(13,19,25,.42);
         border: 1.5px solid rgba(255,255,255,.22); backdrop-filter: blur(4px);
         pointer-events: auto; touch-action: none;
@@ -356,18 +356,26 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     const btnSobe = hud.querySelector('[data-t="sobe"]');
     const btnDesce = hud.querySelector('[data-t="desce"]');
     const btnModo = hud.querySelector('[data-t="modo"]');
-    const R = 38;
+    const R = 40;
     let joyId = null;
+    let joyCentro = { x: 0, y: 0 };
 
     const atualizarJoy = (cx, cy) => {
-      const r = joy.getBoundingClientRect();
-      let dx = cx - (r.left + r.width / 2);
-      let dy = cy - (r.top + r.height / 2);
+      let dx = cx - joyCentro.x;
+      let dy = cy - joyCentro.y;
       const d = Math.hypot(dx, dy);
       if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      est.touchMove.x = Math.abs(dx / R) < 0.1 ? 0 : dx / R;
-      est.touchMove.y = Math.abs(dy / R) < 0.1 ? 0 : dy / R;
+      knob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      // Zona morta radial (sem travar nos eixos) com rampa suave de 0 a 1
+      const norm = Math.min(1, d / R);
+      if (norm < 0.08 || d < 1e-4) {
+        est.touchMove.x = 0;
+        est.touchMove.y = 0;
+      } else {
+        const mag = (norm - 0.08) / 0.92;
+        est.touchMove.x = (dx / d) * mag;
+        est.touchMove.y = (dy / d) * mag;
+      }
       est.voo = null;
     };
     const zerarJoy = () => {
@@ -376,19 +384,27 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       est.touchMove.x = 0;
       est.touchMove.y = 0;
     };
+    // Bloqueia gesto nativo de voltar/rolar da borda em iOS/Android
+    joy.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    joy.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     joy.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      const r = joy.getBoundingClientRect();
+      joyCentro = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       joyId = e.pointerId;
       try { joy.setPointerCapture(e.pointerId); } catch {}
       atualizarJoy(e.clientX, e.clientY);
     });
-    joy.addEventListener('pointermove', (e) => {
+    // Ouve no window pelo pointerId: nunca perde o dedo ao sair do circulo
+    // nem quando o polegar direito gira a camera ao mesmo tempo
+    window.addEventListener('pointermove', (e) => {
       if (e.pointerId !== joyId) return;
-      e.stopPropagation();
       atualizarJoy(e.clientX, e.clientY);
     });
-    joy.addEventListener('pointerup', (e) => { if (e.pointerId === joyId) zerarJoy(); });
-    joy.addEventListener('pointercancel', (e) => { if (e.pointerId === joyId) zerarJoy(); });
+    window.addEventListener('pointerup', (e) => { if (e.pointerId === joyId) zerarJoy(); });
+    window.addEventListener('pointercancel', (e) => { if (e.pointerId === joyId) zerarJoy(); });
+    window.addEventListener('blur', () => { if (joyId !== null) zerarJoy(); });
 
     const segurar = (btn, val) => {
       btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); est.voo = null; est.touchMove.sobe = val; });
