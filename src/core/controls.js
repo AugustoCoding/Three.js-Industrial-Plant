@@ -707,7 +707,9 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     if (tm.x || tm.y || tm.sobe) {
       const plano = new THREE.Vector3().addScaledVector(frenteChao, -tm.y).addScaledVector(direita, tm.x);
       plano.y += tm.sobe;
-      if (plano.lengthSq() > 0 && dir.lengthSq() === 0) escalaControle = Math.min(1, plano.length());
+      // Velocidade extra no touch para percorrer o lote inteiro com mais agilidade
+      const multTouch = est.andando ? 1.85 : 2.2;
+      if (plano.lengthSq() > 0 && dir.lengthSq() === 0) escalaControle = Math.min(1, plano.length()) * multTouch;
       dir.add(plano);
     }
     if (touchUI) touchUI.sincronizar();
