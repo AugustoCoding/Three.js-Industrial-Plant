@@ -148,6 +148,7 @@ export function criarApresentacao({ cena, passeio, planta, avisar, chamarVeiculo
       font-size: 9.5px; font-weight: 700; letter-spacing: .02em; line-height: 1;
     }
     .ap-qr .ap-star { color: #f2a03d; }
+    @media (max-width: 720px) { #ap-qrs { display: none; } }
   `;
   document.head.appendChild(style);
 

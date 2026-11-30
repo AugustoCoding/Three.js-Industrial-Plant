@@ -147,6 +147,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     olharTravado: false,      // roda de itens aberta: analogico direito e mouse escolhem nela
     mouseRoda: { x: 0, y: 0 },
     analogicoDireito: { x: 0, y: 0 },
+    touchMove: { x: 0, y: 0, sobe: 0 },
   };
 
   function definirModo(andando) {
@@ -292,12 +293,147 @@ export function criarControlesLivres(camera, dom, opts = {}) {
   }
 
   /* ======================================================================
-   *  Mouse
+   *  Mouse e Touch
    * =================================================================== */
+  dom.style.touchAction = 'none';
   dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Controle touch: 1 dedo olha em volta; 2 dedos aproximam/afastam (pinca)
+  // e deslocam lateralmente; joystick virtual aparece apenas em telas touch.
+  const toques = new Map();
+  let pinchDist = 0;
+  let pinchCentro = { x: 0, y: 0 };
+  let touchUI = null;
+
+  function criarTouchUI() {
+    if (touchUI) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      .touch-hud { position: fixed; inset: 0; pointer-events: none; z-index: 35; user-select: none; -webkit-user-select: none; }
+      .touch-hud.oculto { display: none; }
+      .touch-joy {
+        position: fixed; left: 22px; bottom: 26px; width: 112px; height: 112px;
+        border-radius: 50%; background: rgba(13,19,25,.42);
+        border: 1.5px solid rgba(255,255,255,.22); backdrop-filter: blur(4px);
+        pointer-events: auto; touch-action: none;
+      }
+      .touch-knob {
+        position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
+        margin: -22px 0 0 -22px; border-radius: 50%;
+        background: rgba(242,160,61,.82); border: 2px solid rgba(255,255,255,.75);
+        box-shadow: 0 3px 12px rgba(0,0,0,.4); pointer-events: none;
+      }
+      .touch-acoes {
+        position: fixed; right: 18px; bottom: 26px; display: flex; flex-direction: column; gap: 8px;
+        pointer-events: auto; touch-action: none;
+      }
+      .touch-btn {
+        min-width: 54px; height: 40px; padding: 0 12px; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,.22); background: rgba(13,19,25,.66);
+        backdrop-filter: blur(4px); color: #f1f5f9;
+        font: 700 12px/1 system-ui,"Segoe UI",sans-serif;
+        display: inline-flex; align-items: center; justify-content: center;
+        touch-action: none;
+      }
+      .touch-btn.ativo { border-color: #f2a03d; color: #ffd28a; background: rgba(242,160,61,.24); }
+    `;
+    document.head.appendChild(style);
+
+    const hud = document.createElement('div');
+    hud.className = 'touch-hud';
+    hud.innerHTML = `
+      <div class="touch-joy" data-joy><div class="touch-knob" data-knob></div></div>
+      <div class="touch-acoes">
+        <button class="touch-btn" data-t="sobe" title="Subir / Pular">▲</button>
+        <button class="touch-btn" data-t="desce" title="Descer">▼</button>
+        <button class="touch-btn" data-t="modo" title="Alternar andar / voar">Voar</button>
+      </div>
+    `;
+    document.body.appendChild(hud);
+
+    const joy = hud.querySelector('[data-joy]');
+    const knob = hud.querySelector('[data-knob]');
+    const btnSobe = hud.querySelector('[data-t="sobe"]');
+    const btnDesce = hud.querySelector('[data-t="desce"]');
+    const btnModo = hud.querySelector('[data-t="modo"]');
+    const R = 38;
+    let joyId = null;
+
+    const atualizarJoy = (cx, cy) => {
+      const r = joy.getBoundingClientRect();
+      let dx = cx - (r.left + r.width / 2);
+      let dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      est.touchMove.x = Math.abs(dx / R) < 0.1 ? 0 : dx / R;
+      est.touchMove.y = Math.abs(dy / R) < 0.1 ? 0 : dy / R;
+      est.voo = null;
+    };
+    const zerarJoy = () => {
+      joyId = null;
+      knob.style.transform = '';
+      est.touchMove.x = 0;
+      est.touchMove.y = 0;
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      joyId = e.pointerId;
+      try { joy.setPointerCapture(e.pointerId); } catch {}
+      atualizarJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyId) return;
+      e.stopPropagation();
+      atualizarJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointerup', (e) => { if (e.pointerId === joyId) zerarJoy(); });
+    joy.addEventListener('pointercancel', (e) => { if (e.pointerId === joyId) zerarJoy(); });
+
+    const segurar = (btn, val) => {
+      btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); est.voo = null; est.touchMove.sobe = val; });
+      const fim = (e) => { e.stopPropagation(); if (est.touchMove.sobe === val) est.touchMove.sobe = 0; };
+      btn.addEventListener('pointerup', fim);
+      btn.addEventListener('pointercancel', fim);
+      btn.addEventListener('pointerleave', fim);
+    };
+    segurar(btnSobe, 1);
+    segurar(btnDesce, -1);
+
+    btnModo.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      definirModo(!est.andando);
+      touchUI.sincronizar();
+    });
+
+    touchUI = {
+      hud,
+      sincronizar() {
+        hud.classList.toggle('oculto', !est.ativo);
+        btnModo.textContent = est.andando ? 'Voar' : 'Andar';
+        btnModo.classList.toggle('ativo', !est.andando);
+        btnDesce.style.display = est.andando ? 'none' : 'inline-flex';
+      },
+    };
+    touchUI.sincronizar();
+  }
+
+  function atualizarPinch() {
+    const [a, b] = [...toques.values()];
+    pinchDist = Math.hypot(b.x - a.x, b.y - a.y);
+    pinchCentro = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
 
   dom.addEventListener('pointerdown', (e) => {
     est.voo = null;                              // mexeu: o voo para
+    if (e.pointerType === 'touch') {
+      criarTouchUI();
+      if (!est.ativo) return;
+      toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { dom.setPointerCapture(e.pointerId); } catch {}
+      if (toques.size === 2) atualizarPinch();
+      return;
+    }
     // mouse travado: esquerdo = RT (usa o item), direito = LT (ergue e mira)
     if (est.ativo && travado()) { if (e.button === 0) est.usarMouse = true; else if (e.button === 2) est.mirarMouse = true; return; }
     if (!est.ativo || travado()) return;
@@ -310,6 +446,12 @@ export function criarControlesLivres(camera, dom, opts = {}) {
   });
 
   const soltar = (e) => {
+    if (e?.pointerType === 'touch') {
+      toques.delete(e.pointerId);
+      if (toques.size === 2) atualizarPinch();
+      if (dom.hasPointerCapture?.(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+      return;
+    }
     est.arrasto = null;
     est.usarMouse = est.mirarMouse = false;
     dom.style.cursor = '';
@@ -321,6 +463,43 @@ export function criarControlesLivres(camera, dom, opts = {}) {
   dom.addEventListener('pointercancel', soltar);
 
   dom.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') {
+      if (!est.ativo || !toques.has(e.pointerId)) return;
+      const ant = toques.get(e.pointerId);
+      const dx = e.clientX - ant.x;
+      const dy = e.clientY - ant.y;
+      ant.x = e.clientX;
+      ant.y = e.clientY;
+
+      if (toques.size === 1) {
+        // 1 dedo: girar o olhar com resposta um pouco mais agil no touch
+        const sTouch = sensibilidade * 1.45;
+        est.yawAlvo -= dx * sTouch;
+        est.pitchAlvo = THREE.MathUtils.clamp(est.pitchAlvo - dy * sTouch, -LIMITE_PITCH, LIMITE_PITCH);
+        return;
+      }
+      if (toques.size === 2) {
+        const [a, b] = [...toques.values()];
+        const novaDist = Math.hypot(b.x - a.x, b.y - a.y);
+        const novoCentro = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const dd = novaDist - pinchDist;
+        const mdx = novoCentro.x - pinchCentro.x;
+        const mdy = novoCentro.y - pinchCentro.y;
+        pinchDist = novaDist;
+        pinchCentro = novoCentro;
+
+        eixos();
+        frenteChao.set(-Math.sin(est.yaw), 0, -Math.cos(est.yaw));
+        const esc = THREE.MathUtils.clamp(camera.position.y * 0.015, 0.025, 0.35);
+        const avanco = est.andando ? frenteChao : frente;
+        andar(avanco.clone().multiplyScalar(dd * esc * 1.4));
+        const pan = direita.clone().multiplyScalar(-mdx * esc);
+        if (!est.andando) pan.addScaledVector(cima, mdy * esc);
+        andar(pan);
+      }
+      return;
+    }
+
     if (!est.arrasto || !est.ativo) return;
     const dx = e.clientX - est.ultimo.x;
     const dy = e.clientY - est.ultimo.y;
@@ -462,7 +641,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
 
     // Desativado (vista de planta), o controle so orienta: as teclas continuam
     // sendo registradas, e W com a camera olhando para baixo mergulharia no chao.
-    if (!est.ativo) { est.vel.set(0, 0, 0); return; }
+    if (!est.ativo) { est.vel.set(0, 0, 0); if (touchUI) touchUI.sincronizar(); return; }
 
     // --- movimento: aceleracao das teclas + atrito ---
     eixos();
@@ -486,6 +665,14 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       if (plano.lengthSq() > 0 && dir.lengthSq() === 0) escalaControle = Math.min(1, plano.length());
       dir.add(plano);
     }
+    const tm = est.touchMove;
+    if (tm.x || tm.y || tm.sobe) {
+      const plano = new THREE.Vector3().addScaledVector(frenteChao, -tm.y).addScaledVector(direita, tm.x);
+      plano.y += tm.sobe;
+      if (plano.lengthSq() > 0 && dir.lengthSq() === 0) escalaControle = Math.min(1, plano.length());
+      dir.add(plano);
+    }
+    if (touchUI) touchUI.sincronizar();
 
     // correr e alternado (pedido do autor, 24/11/2026): um toque liga, outro
     // desliga, e parar de se mover por PARADO_DESLIGA s desliga sozinho,
