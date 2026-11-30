@@ -150,12 +150,15 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     touchMove: { x: 0, y: 0, sobe: 0 },
   };
 
+  let usandoTouch = false;
+
   function definirModo(andando) {
     if (est.andando === andando) return;
     est.andando = andando;
     est.noChao = false;
     est.vel.y = 0;
-    if (andando) travarMouse(); else soltarMouse();
+    est.touchMove.sobe = 0;
+    if (andando && !usandoTouch) travarMouse(); else soltarMouse();
     api.aoModo?.(andando);
   }
 
@@ -406,18 +409,30 @@ export function criarControlesLivres(camera, dom, opts = {}) {
     window.addEventListener('pointercancel', (e) => { if (e.pointerId === joyId) zerarJoy(); });
     window.addEventListener('blur', () => { if (joyId !== null) zerarJoy(); });
 
+    let sobeId = null;
     const segurar = (btn, val) => {
-      btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); est.voo = null; est.touchMove.sobe = val; });
-      const fim = (e) => { e.stopPropagation(); if (est.touchMove.sobe === val) est.touchMove.sobe = 0; };
-      btn.addEventListener('pointerup', fim);
-      btn.addEventListener('pointercancel', fim);
-      btn.addEventListener('pointerleave', fim);
+      btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        usandoTouch = e.pointerType === 'touch';
+        sobeId = e.pointerId;
+        est.voo = null;
+        est.touchMove.sobe = val;
+      });
     };
+    window.addEventListener('pointerup', (e) => { if (e.pointerId === sobeId) { sobeId = null; est.touchMove.sobe = 0; } });
+    window.addEventListener('pointercancel', (e) => { if (e.pointerId === sobeId) { sobeId = null; est.touchMove.sobe = 0; } });
     segurar(btnSobe, 1);
     segurar(btnDesce, -1);
 
+    btnModo.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     btnModo.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      usandoTouch = e.pointerType === 'touch';
+      sobeId = null;
+      est.touchMove.sobe = 0;
       definirModo(!est.andando);
       touchUI.sincronizar();
     });
@@ -426,6 +441,11 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       hud,
       sincronizar() {
         hud.classList.toggle('oculto', !est.ativo);
+        if (!est.ativo) {
+          zerarJoy();
+          sobeId = null;
+          est.touchMove.sobe = 0;
+        }
         btnModo.textContent = est.andando ? 'Voar' : 'Andar';
         btnModo.classList.toggle('ativo', !est.andando);
         btnDesce.style.display = est.andando ? 'none' : 'inline-flex';
@@ -443,6 +463,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
   dom.addEventListener('pointerdown', (e) => {
     est.voo = null;                              // mexeu: o voo para
     if (e.pointerType === 'touch') {
+      usandoTouch = true;
       criarTouchUI();
       if (!est.ativo) return;
       toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -450,6 +471,7 @@ export function criarControlesLivres(camera, dom, opts = {}) {
       if (toques.size === 2) atualizarPinch();
       return;
     }
+    usandoTouch = false;
     // mouse travado: esquerdo = RT (usa o item), direito = LT (ergue e mira)
     if (est.ativo && travado()) { if (e.button === 0) est.usarMouse = true; else if (e.button === 2) est.mirarMouse = true; return; }
     if (!est.ativo || travado()) return;
