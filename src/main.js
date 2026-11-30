@@ -32,6 +32,7 @@ import { criarCompanheiro } from './site/companheiro.js';
 import { criarBraco } from './site/braco.js';
 import { criarRoda } from './site/roda.js';
 import { criarPasseio } from './site/passeio.js';
+import { criarApresentacao } from './site/apresentacao.js';
 import { criarNoite } from './site/noite.js';
 import { criarFaixas } from './lib/faixas.js';
 import { triplanar } from './lib/texturas.js';
@@ -46,7 +47,7 @@ import { registrarFuros } from './lib/furos.js';
 import { VISTAS } from './data/vistas.js';
 import { LOCALIZAR } from './data/ambiente.js';
 import { criarVistaPlanta } from './core/planta.js';
-import { BLOCOS } from './data/site.js';
+import { BLOCOS, LOTE, PRACA_PORTARIA, VIAS } from './data/site.js';
 import { ARRANJO } from './data/arranjo.js';
 import { R01 } from './data/plant.js';
 
@@ -280,7 +281,19 @@ function enquadrarTudo() {
 function enquadrarEquip(tag) {
   cena.enquadrar(todos[tag].grupo, 1.3);
 }
-enquadrarTudo();
+// Posicao inicial: a pe do outro lado da via publica sul, de frente para a
+// portaria (o visitante atravessa a estrada para entrar na planta).
+{
+  const cx = (PRACA_PORTARIA.ilha.x[0] + PRACA_PORTARIA.ilha.x[1]) / 2;
+  const viaSul = VIAS.filter((v) => v.tipo === 'publica')
+    .sort((a, b) => Math.max(...b.pontos.map((p) => p[1])) - Math.max(...a.pontos.map((p) => p[1])))[0];
+  const zFora = viaSul ? Math.max(...viaSul.pontos.map((p) => p[1])) + viaSul.largura / 2 + 2.5 : LOTE.z[1] + 36;
+  cena.controls.irPara(
+    new THREE.Vector3(cx, 1.7, zFora),
+    new THREE.Vector3(cx, 2.8, LOTE.z[1]),
+  );
+  cena.controls.andando = true;
+}
 
 /* O corte em secao saiu com o painel de exibicao (16/11/2026; o comando
  * ficava la). O `alvoCorte` segue como o equipamento em foco. */
@@ -415,14 +428,40 @@ const ui = criarUI(container, {
   aoFocar: (tag) => focar(tag),
 });
 
-/** Leva a camera, na hora, ate um veiculo do trafego (os botoes da barra).
- *  Fora de cena nao ha o que mostrar: diz em quanto tempo ele volta. */
+/** Aciona a chegada imediata de um veiculo de operacao (Tanque, Bau ou Onibus):
+ *  - Tanque: 2 s antes da manobra de re na baia de descarga
+ *  - Bau: 5 s antes da manobra de re no armazem
+ *  - Onibus: 4 s antes de parar na cancela da portaria (com passageiros sincronizados) */
 function localizarVeiculo(v) {
-  if (planta.ativa || passeio.ativo) return;
   const a = ambiente.atores.find((x) => x.chave === v.chave);
   if (!a) return;
+  let tAlvo = null;
+  if (a.tipoV === 'caminhao') {
+    let tManobra = 0;
+    for (let i = 0; i < 4 && i < a.fases.length; i++) tManobra += a.fases[i].T;
+    const antes = v.chave === 'bau' ? 5 : 2;
+    tAlvo = Math.max(0, tManobra - antes);
+  } else if (v.chave === 'onibus') {
+    // Fase 0: fora; Fase 1: chegada ate a cancela; Fase 2: parada na cancela.
+    const tFora = a.fases[0]?.T ?? 0;
+    const tChega = a.fases[1]?.T ?? 0;
+    tAlvo = tFora + Math.max(0, tChega - 4);
+  }
+  if (tAlvo !== null) {
+    trafego = true;
+    for (const q of [a, ...ambiente.atores.filter((p) => p.mestre === a)]) {
+      ambiente.posicionarEm(q, tAlvo);
+    }
+    operacoes.atualizar(10);
+    if (!planta.ativa && !passeio.ativo) {
+      const dist = cena.camera.position.distanceTo(a.g.position);
+      if (dist > 45) cena.enquadrar(a.g, 1.7);
+    }
+    ui.avisar(`${v.nome}: chegando`);
+    return;
+  }
+  if (planta.ativa || passeio.ativo) return;
   if (!a.g.visible) {
-    // tempo ate o fim da fase em que ele esta (a `fora`)
     let fim = 0;
     for (let i = 0; i <= a.fase; i++) fim += a.fases[i]?.T ?? 0;
     const falta = Math.max(0, Math.ceil(fim - a.t));
@@ -707,3 +746,9 @@ cena.controls.aoBotao = (b) => {
   } else if (b === 'start') ui.alternarPeca('dica');
   else if (b === 'view') { trafego = true; passeio.alternar(); }
 };
+
+window.__apresentacao = criarApresentacao({
+  cena, passeio, planta,
+  avisar: (t) => ui.avisar(t),
+  chamarVeiculo: (chave) => { const v = LOCALIZAR.find((x) => x.chave === chave); if (v) localizarVeiculo(v); },
+});

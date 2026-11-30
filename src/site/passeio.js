@@ -263,6 +263,24 @@ export function criarPasseio({ cena, todos, tubulacao, entorno, interiores, ambi
     return batem >= 4 ? centro : null;
   }
 
+  /** Fracao de raios (0..1) que batem em obstaculo antes do alvo/assunto. */
+  function oclusao(p, alvo, par) {
+    const { nomes, caixas } = assuntoDe(par);
+    const dir = alvo.clone().sub(p), D = dir.length();
+    dir.normalize();
+    const lado = V(-dir.z, 0, dir.x).normalize(), cima = V().crossVectors(lado, dir).normalize();
+    const k = Math.tan(THREE.MathUtils.degToRad(3));
+    let batem = 0;
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const d = dir.clone().addScaledVector(lado, a * k).addScaledVector(cima, b * k).normalize();
+      raioV.set(p, d);
+      let fim = D;
+      for (const c of caixas) if (!c.containsPoint(p) && raioV.intersectBox(c, ponto)) fim = Math.min(fim, ponto.distanceTo(p));
+      if (tapa(p, d, fim, nomes, alvo)) batem++;
+    }
+    return batem / 5;
+  }
+
   /* ---------------------------------------------------- pontos de cada parada */
   // cada ponto: { p, alvo, parada } — o trecho da parada e percorrido em `s`
   function pontosDe(par, de) {
@@ -333,16 +351,25 @@ export function criarPasseio({ cena, todos, tubulacao, entorno, interiores, ambi
       case 'portaria': return arco(17, 6, daqui - 0.6, daqui + 0.6, 4);
       case 'equip': case 'objeto': {
         const tam = caixaDe(par).getSize(V());
-        const R = THREE.MathUtils.clamp(Math.max(tam.x, tam.z) * 0.8 + (par.tipo === 'equip' ? 6 : 9), 8, 30) * (par.perto ?? 1);
-        const y = THREE.MathUtils.clamp(F.y, 2.5, 12) + 2;
+        const R = THREE.MathUtils.clamp(Math.max(tam.x, tam.z) * 0.8 + (par.tipo === 'equip' ? 5.5 : 9), 7.5, 30) * (par.perto ?? 1);
+        const y = THREE.MathUtils.clamp(F.y, 1.8, 12) + (par.tipo === 'equip' && F.y < 2.2 ? 1.6 : 2);
         if (par.mov !== 'cadeia') {
-          // do lado de onde se chega; se ali o assunto fica atras de outra
-          // coisa (o F-02 atras do CR-02), o lado livre mais perto dele
-          for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI]) {
-            const a0 = daqui + da - 0.55, a1 = daqui + da + 0.55;
-            if (arco(R, y, a0, a1, 7).filter((q) => escondido(q.p, F, par)).length <= 1) return arco(R, y, a0, a1, 4);
+          // Na area de processo, prefere o lado aberto (oposto ao pipe rack)
+          // e escolhe o arco com menor oclusao por tubos/equipamentos.
+          const base = par.tipo === 'equip'
+            ? (F.z >= RACK.z ? Math.PI / 2 : -Math.PI / 2)
+            : daqui;
+          let melhor = null, melhorScore = Infinity;
+          for (const da of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, Math.PI]) {
+            const a0 = base + da - 0.5, a1 = base + da + 0.5;
+            const amostra = arco(R, y, a0, a1, 7);
+            const score = amostra.reduce((s, q) => s + oclusao(q.p, F, par), 0) + Math.abs(da) * 0.04;
+            if (score < melhorScore) {
+              melhorScore = score;
+              melhor = arco(R, y, a0, a1, 4);
+            }
           }
-          return arco(R, y, daqui - 0.55, daqui + 0.55, 4);
+          return melhor ?? arco(R, y, base - 0.55, base + 0.55, 4);
         }
         // cadeia: arco largo em volta do conjunto, o olhar passando de uma
         // peca a outra na ordem; o arco gira no sentido em que elas seguem
@@ -355,10 +382,17 @@ export function criarPasseio({ cena, todos, tubulacao, entorno, interiores, ambi
       }
       case 'visor': {
         // chega pelo eixo do bocal, por cima do guarda-corpo, para a 0,8 m
-        // do vidro e olha la para dentro; recua subindo
-        // (chega e sai pelos lados que estiverem livres: o TK-01 tem o V-02 ao lado)
+        // do vidro e olha la para dentro; no R-01, entra pela boca de visita
+        // e inclina o olhar para baixo para mostrar agitador, chicanas e bolhas
         const { ponta, eixo } = visorDe(par.tag);
         const ao = (d, dy = 0, l = 0) => ponta.clone().addScaledVector(eixo, d).add(V(-eixo.z * l, dy, eixo.x * l));
+        if (par.tag === 'R-01') {
+          return [
+            { p: ao(1.6, 0.05), alvo: ao(-1.3, 0.05), sem: par.tag },
+            { p: ao(0.2, 0.02), alvo: ao(-1.5, -1.4), sem: par.tag },
+            { p: ao(-1.05, -0.05), alvo: ao(-1.65, -3.6), sem: par.tag },
+          ];
+        }
         const fundo = ponta.clone().addScaledVector(eixo, -1.5);
         // pela frente; se algo estiver na frente do bocal (o V-02, a 1,5 m do
         // visor do TK-01), desce por cima ate a frente do vidro
@@ -655,9 +689,19 @@ export function criarPasseio({ cena, todos, tubulacao, entorno, interiores, ambi
       const quem = [a, ...atores.filter((p) => p.mestre === a)];
       evs.push({ i, a, quem, grupos: quem.map((q) => ({ g: q.g, pessoa: !!q.pessoa })), tSolta: t0 + a.fases[kFora].T - 0.05, solta: tParada[i] - ev.antes - soma, volta: -1 });
     } else if (ev?.pessoa && rotinas) {
-      for (const p of rotinas.pessoas) {
+      const usados = new Set(evs.filter((x) => x.p).map((x) => x.p));
+      const candidatos = [...rotinas.pessoas.filter((p) => !usados.has(p)), ...rotinas.pessoas.filter((p) => usados.has(p))];
+      for (const p of candidatos) {
         let tt = 0;
-        const k = p.fases.findIndex((f) => { const ok = f.tipo === 'estar' && f.par.bloco === ev.pessoa && f.par.l?.acao === ev.acao; if (!ok) tt += f.T; return ok; });
+        const k = p.fases.findIndex((f) => {
+          const ok = ev.tipo === 'sobe'
+            ? (f.tipo === 'sobe' && !f.anda && f.ate[1] > f.de[1])
+            : ev.pessoa === 'laje'
+              ? (f.tipo === 'estar' && f.par.acao === ev.acao)
+              : (f.tipo === 'estar' && f.par.bloco === ev.pessoa && f.par.l?.acao === ev.acao);
+          if (!ok) tt += f.T;
+          return ok;
+        });
         if (k < 0) continue;
         evs.push({ i, p, grupos: [{ g: p.pessoa.grupo, pessoa: true }], fase0: tt - ev.antes - tParada[i], volta: -1 });
         break;

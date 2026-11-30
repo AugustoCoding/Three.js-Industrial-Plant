@@ -89,10 +89,10 @@ export const PLUMAS = {
   // `periodo` s (o teste e semanal; aqui acelerado para se ver). Jato a 30°
   // com 22 m/s de saida -> alcance ~40 m sem arrasto [ESTIMADO: monitor de
   // 1 000 L/min a 7 bar, 40-50 m]; o arrasto encurta (`arrasto` 1/s)
-  jato: { v0: 22, arrasto: 0.25, periodo: 300, duracao: 40, n: 700, d: [0.25, 1.1], alfa: 0.35, cor: 0xdfeef8 },
+  jato: { v0: 22, arrasto: 0.25, periodo: 30, duracao: 18, n: 700, d: [0.25, 1.1], alfa: 0.35, cor: 0xdfeef8 },
   // ponte rolante da oficina (item 23): translacao e direcao do carro, m/s
-  // [ADOTADO: ponte de oficina de 5 t, 20 m/min e 10 m/min]
-  ponteRolante: { ponte: 0.33, carro: 0.17 },
+  // [ADOTADO: acelerada para o movimento ser visivel durante o passeio]
+  ponteRolante: { ponte: 0.65, carro: 0.35 },
   // bolhas de ar do sparger do R-01 (item 5): sobem a ~0,3 m/s [ESTIMADO:
   // bolha de 3-6 mm em liquido agitado, 0,2-0,35 m/s], de 3 a 8 cm
   // desenhadas (a de verdade nao se veria); `n` bolhas no liquido

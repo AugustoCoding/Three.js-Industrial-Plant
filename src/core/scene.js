@@ -341,6 +341,16 @@ export function criarCena(container) {
       scene.fog.near = 130 + 1.4 * h;
       scene.fog.far = 520 + 2.2 * h;
     }
+    // Sobe o plano proximo com a altura: de cima (abertura do passeio a ~120 m)
+    // nada fica junto da lente, e aumentar `near` de 0,15 para ate 8 m evita o
+    // z-fighting entre as camadas do chao (4 cm) a 250-400 m de distancia.
+    if (camera.isPerspectiveCamera) {
+      const nearAlvo = THREE.MathUtils.clamp(0.15 + Math.max(0, camera.position.y - 12) * 0.08, 0.15, 8);
+      if (Math.abs(camera.near - nearAlvo) > 0.02) {
+        camera.near = nearAlvo;
+        camera.updateProjectionMatrix();
+      }
+    }
     renderizar();
     for (const f of antesDosRotulos) f(dt);
     // as etiquetas so aparecem na vista de planta: com a camada oculta, nao

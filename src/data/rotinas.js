@@ -105,7 +105,7 @@ export const RELOGIO = { ciclo: 900, almoco: 420, escalonar: 5, reuniao: 'admini
  * m/s; o piso da plataforma fica `guarda` m abaixo do alto da escada (o
  * corrimao de 1,0 m); quem sobe fica `dentro` m para dentro da gaiola e da
  * `passo` m da escada para a plataforma. */
-export const SUBIDA = { velocidade: 0.35, guarda: 1.0, dentro: 0.4, passo: 1.0 };
+export const SUBIDA = { velocidade: 0.5, guarda: 1.0, dentro: 0.4, passo: 1.0 };
 
 /* Quem senta e levanta leva SENTAR s; a porta abre a 2 m (interiores.js).
  * A mais de LONGE m da camera a pessoa nao e desenhada (como na Fase 17). */
