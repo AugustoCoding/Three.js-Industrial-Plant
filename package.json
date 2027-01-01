@@ -12,10 +12,10 @@
     "artifact:publico": "node scripts/artifact-publico.mjs"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "vite": "^8.3.8"
+    "vite": "^8.4.6"
   },
   "license": "MIT"
 }
